@@ -52,3 +52,22 @@ test('v3 legacy API routes remain unavailable even with an operator key',async t
  const r=await worker.fetch(new Request('https://blum.example/api/ascent/run',{method:'POST',headers:auth,body:'{}'}),env);
  assert.equal(r.status,410);
 });
+
+test('v3 public status accepts anonymous reads without forwarding credentials',async t=>{
+ t.mock.method(globalThis,'fetch',async(url,options)=>{
+  assert.equal(String(url),'https://italianhype-blum.hf.space/api/v3/public/status');
+  assert.equal(options.headers.has('Authorization'),false);
+  assert.equal(options.headers.has('Cookie'),false);
+  return new Response('{"markets":{}}',{headers:{'Content-Type':'application/json'}});
+ });
+ for(const method of ['GET','HEAD']){
+  const r=await worker.fetch(new Request('https://blum.example/api/v3/public/status',{method,headers:auth}),env);
+  assert.equal(r.status,200);assert.equal(r.headers.get('Cache-Control'),'no-store');
+  if(method==='HEAD')assert.equal(await r.text(),'');
+ }
+});
+test('v3 public namespace does not grant writes or arbitrary anonymous reads',async t=>{
+ t.mock.method(globalThis,'fetch',()=>{throw Error('must not fetch');});
+ for(const method of ['POST','PUT','DELETE'])assert.equal((await worker.fetch(new Request('https://blum.example/api/v3/public/status',{method}),env)).status,405);
+ for(const path of ['/api/v3/overview','/api/v3/accounts','/api/v3/jobs','/api/v3/public/other'])assert.equal((await worker.fetch(new Request('https://blum.example'+path),env)).status,401);
+});

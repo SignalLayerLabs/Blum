@@ -60,6 +60,11 @@ def test_research_job_executes_and_gets_never_start_work(tmp_path):
     report=client.get('/api/v3/experiments/'+created.json()['experiment']['id'],headers=AUTH).json()
     assert report['report']['scope'].startswith('Historical')
     assert report['holdout']['opened'] is False
+    public=client.get('/api/v3/public/status').json()
+    assert public['markets']['equity']['experiments']==1
+    assert public['markets']['equity']['completed_reports']==1
+    assert public['markets']['equity']['confirmation_reports']==0
+    assert public['jobs']['SUCCEEDED']==1
     with repo.engine.connect() as conn: before=(conn.scalar(select(func.count()).select_from(jobs)),conn.scalar(select(func.count()).select_from(events)))
     for _ in range(2):
         assert client.get('/api/v3/overview',headers=AUTH).status_code==200
@@ -102,3 +107,30 @@ def test_non_ascii_authentication_header_is_denied_without_server_error(tmp_path
     client,repo,source=setup(tmp_path)
     result=client.get('/api/v3/accounts',headers={b'Authorization':b'Bearer \xff'})
     assert result.status_code==401
+
+
+def test_public_status_is_aggregate_and_never_starts_work(tmp_path):
+    from blum_v3.jobs import JobService
+    from blum_v3.storage import jobs,events
+    client,repo,source=setup(tmp_path)
+    JobService(repo).enqueue('history',{'symbol':'PRIVATE_SYMBOL','secret':'PRIVATE_PAYLOAD'},key='private-key')
+    with repo.engine.connect() as conn:
+        before=(conn.scalar(select(func.count()).select_from(jobs)),conn.scalar(select(func.count()).select_from(events)))
+    for _ in range(2):
+        result=client.get('/api/v3/public/status')
+        assert result.status_code==200
+        value=result.json()
+        assert value['markets']['equity']['accepted_bars']==40
+        assert value['markets']['equity']['experiments']==0
+        assert value['markets']['forex']['sources']==0
+        assert value['markets']['forex']['latest_observation'] is None
+        assert value['jobs']=={'QUEUED':1}
+        assert value['model_fine_tuning']=='not_provided_by_v3'
+        for private in ('unit-secret','PRIVATE_SYMBOL','PRIVATE_PAYLOAD','private-key',source.dataset_id):
+            assert private not in result.text
+    with repo.engine.connect() as conn:
+        after=(conn.scalar(select(func.count()).select_from(jobs)),conn.scalar(select(func.count()).select_from(events)))
+    assert before==after
+    assert client.post('/api/v3/public/status',json={}).status_code==405
+    assert client.get('/api/v3/overview').status_code==401
+    assert client.post('/api/v3/paper/cycle',json={}).status_code==401

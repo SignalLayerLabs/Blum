@@ -23,7 +23,7 @@ async function proxy(request: Request,env: Env): Promise<Response> {
  catch{return json(env,{detail:'BACKEND_CONFIGURATION_INVALID'},503);}
  const url=new URL(request.url);const target=new URL(origin);target.pathname=url.pathname;target.search=url.search;
  const headers=new Headers({'Accept':'application/json'});let body:ArrayBuffer|undefined;
- if(url.pathname.startsWith('/api/v3/')) {
+ if(url.pathname.startsWith('/api/v3/')&&url.pathname!=='/api/v3/public/status') {
   const auth=request.headers.get('Authorization')??'';
   if(!/^Bearer [^\r\n]+$/.test(auth)||auth.length>4096)return json(env,{detail:'authentication_required'},401);
   headers.set('Authorization',auth);
@@ -62,7 +62,8 @@ export async function handleV3(request: Request,env: Env): Promise<Response> {
  if(path==='/api/release'&&['GET','HEAD'].includes(request.method)){
   const result=await release(request,env);return request.method==='HEAD'?new Response(null,result):result;
  }
- const privateAPI=path.startsWith('/api/v3/');const publicAPI=['/health','/startup/status','/api/runtime/release'].includes(path);
+ const publicAPI=['/health','/startup/status','/api/runtime/release','/api/v3/public/status'].includes(path);
+ const privateAPI=path.startsWith('/api/v3/')&&!publicAPI;
  if(path.startsWith('/api/')&&!privateAPI&&!publicAPI)return json(env,{detail:'legacy_api_not_available'},410);
  if(privateAPI||publicAPI){
   if(!['GET','HEAD',...(privateAPI?['POST']:[])].includes(request.method))return json(env,{detail:'method_not_allowed'},405);

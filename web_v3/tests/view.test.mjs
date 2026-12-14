@@ -34,3 +34,12 @@ test('an ambiguous network failure retries the same command identity',async()=>{
  });
  assert.equal(result.id,'accepted-once');assert.equal(keys.length,2);assert.equal(keys[0],keys[1]);
 });
+
+test('public status reads carry no empty Bearer credential',async()=>{
+ await request('/public/status','',{},async(url,options)=>{
+  assert.equal(url,'/api/v3/public/status');
+  assert.equal('Authorization' in options.headers,false);
+  assert.equal(options.method,'GET');
+  return new Response('{"markets":{}}');
+ });
+});

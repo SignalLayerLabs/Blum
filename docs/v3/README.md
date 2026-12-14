@@ -16,7 +16,9 @@ export BLUM_OPERATOR_TOKEN="$(python -c 'import secrets; print(secrets.token_url
 blum serve
 ```
 
-Open `http://127.0.0.1:7860` and enter the operator token from your private shell environment. The token stays in the browser tab's memory. In a second terminal with the same database configuration, run:
+Open `http://127.0.0.1:7860` to view aggregate research status without a key. The public panel refreshes every 15 seconds and reports accepted source/bar counts, experiments, reports, latest observations and job status totals, separately for equity and Forex. Empty totals mean no recorded activity; they do not establish training progress or trading skill. V3 does not run language-model fine-tuning.
+
+Enter the operator token from your private shell environment to access the full workspace. The token stays in the browser tab's memory. In a second terminal with the same database configuration, run:
 
 ```sh
 blum worker --refresh-sources
@@ -76,3 +78,7 @@ python -m compileall -q blum_v3
 ```
 
 Tests use mathematical instrument/order cases, not published market-performance claims. The ASGI test loop includes a test-only timer to work in sandboxes that deny event-loop self-pipe socket sends. Dependency installation, browser/network checks and live provider access need the corresponding environment capability. See the PR verification receipt for what actually ran.
+
+## Public status boundary
+
+`GET /api/v3/public/status` is anonymous at both the origin and gateway. It reads stored activity only and never queues work. Its explicit aggregate projection excludes account data, source provenance, job payloads/results/errors, hypotheses and credentials. Other v3 reads and all commands still require the operator token. The gateway accepts GET/HEAD on this exact public path and strips caller credentials.
