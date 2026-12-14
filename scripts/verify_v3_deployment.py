@@ -52,8 +52,10 @@ def main():
     if args.backend_only:return
     with fetch(SITE,'/') as response:
         html=response.read().decode()
-        if response.status!=200 or 'Connect your workspace.' not in html or response.headers.get('X-BLUM-Source-Revision')!=revision:
+        if response.status!=200 or 'Research status' not in html or response.headers.get('X-BLUM-Source-Revision')!=revision:
             raise SystemExit('V3 public workspace HTML or source header mismatch.')
+    status=get_json(SITE,'/api/v3/public/status')
+    if set(status.get('markets',{}))!={'equity','forex'}:raise SystemExit('Missing public research status.')
     for path,kwargs in [('/api/v3/overview',{}),('/api/v3/accounts',dict(method='POST',data=b'{}'))]:
         try:fetch(SITE,path,**kwargs);raise SystemExit('Anonymous private access was unexpectedly allowed.')
         except urllib.error.HTTPError as error:

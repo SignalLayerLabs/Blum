@@ -114,6 +114,26 @@ def create_app(*,repository: Repository | None=None,token: str | None=None,clock
         state=startup_status()
         return {**release_identity(),**state,'backend_ready':all(state[k] for k in ['api_ready','ui_ready','worker_ready'])}
 
+    @app.get('/api/v3/public/status')
+    def public_status():
+        # Publish only aggregate evidence. No account, job payload or source metadata.
+        from collections import Counter
+        sources=repository.list_datasets()
+        trials=research.list()
+        work=jobs.list()
+        markets={}
+        for market in ('equity','forex'):
+            accepted=[s for s in sources if s['instrument']['market']==market]
+            attempts=[e for e in trials if e['frozen']['source_market']==market]
+            markets[market]=dict(sources=len(accepted),accepted_bars=sum(s['bars'] for s in accepted),
+                experiments=len(attempts),completed_reports=sum(e['report'] is not None for e in attempts),
+                confirmation_reports=sum(e['confirmation'] is not None for e in attempts),
+                latest_observation=max((s['last'] for s in accepted if s.get('last')),default=None))
+        return dict(version=__version__,markets=markets,jobs=dict(Counter(j['status'] for j in work)),
+            generated_at=clock().isoformat(),broker_execution=False,
+            scope='Aggregate research and paper activity; counts do not establish trading skill.',
+            model_fine_tuning='not_provided_by_v3')
+
     private=[Depends(authorized)]
 
     @app.get('/api/v3/schema',dependencies=private)

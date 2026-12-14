@@ -10,7 +10,7 @@ export function curveSegments(rows){
  return segments;
 }
 export async function request(path,token,options={},fetcher=globalThis.fetch){
- const headers={'Authorization':`Bearer ${token}`,'Content-Type':'application/json'};
+ const headers={'Content-Type':'application/json',...(token?{'Authorization':`Bearer ${token}`}:{})};
  if(options.method&&options.method!=='GET')headers['Idempotency-Key']=options.key??key();
  const transport={method:options.method??'GET',headers,cache:'no-store',signal:options.signal,
   ...(options.body===undefined?{}:{body:JSON.stringify(options.body)})};
